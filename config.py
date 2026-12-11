@@ -148,7 +148,7 @@ sync_channel_runtime()
 
 APIS_FILE = "shopify_apis.json"
 DEFAULT_SHOPIFY_APIS = [
-    "https://goodmanushaijeee-production-2d826a6c.up.railway.app/shopify"
+    "https://apikamal-94a9335b5239.herokuapp.com/shopify"
 ]
 
 
