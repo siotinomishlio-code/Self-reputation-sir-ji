@@ -1,4 +1,4 @@
- language: Python, file: updated.py, runtime: Python 3.10+ / Telethon, target: Telegram Bot API / MTProto
+# language: Python, file: updated.py, runtime: Python 3.10+ / Telethon, target: Telegram Bot API / MTProto
 # *Telethon get_permissions / GetParticipantRequest requires the bot to be present in target chats
 #  and can raise ChannelPrivateError or UserNotParticipantError if permissions or IDs are wrong.*
 from telethon import TelegramClient, events, Button
