@@ -1,0 +1,17 @@
+# Telegram client + async runtime
+Telethon>=1.34,<2.0
+cryptg>=0.4                     # optional but strongly recommended — Telethon uses it for AES-IGE speed; without it, session crypto is 5-10x slower
+
+# Async HTTP
+aiohttp>=3.9,<4.0
+aiofiles>=23.2
+
+# Time zones (used by pytz.timezone('Asia/Kolkata') in update_progress + get_indian_time)
+pytz>=2024.1
+
+# Image generation (create_result_card — PIL/Pillow)
+Pillow>=10.0,<12.0
+
+# python-socks — required by Telethon for SOCKS4/SOCKS5 proxy support
+# (your /addproxy accepts socks5:// and socks4:// formats; without this Telethon raises on connect)
+python-socks[asyncio]>=2.4
