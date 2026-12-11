@@ -152,7 +152,8 @@ sync_channel_runtime()
 
 APIS_FILE = 'shopify_apis.json'
 DEFAULT_SHOPIFY_APIS = [
-    "https://goodmanushaijeee-production.up.railway.app/shopify"
+    "https://babydollmasonedi.up.railway.app/shopify",
+    "https://maamlagaramhaimitraaekdaamtiate.up.railway.app",
 ]
 
 def load_shopify_apis() -> list[str]:
