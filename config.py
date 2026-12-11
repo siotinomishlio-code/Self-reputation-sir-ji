@@ -275,7 +275,8 @@ USER_LAST_BULK_TS: dict[int, float] = {}
 def _build_session():
     if SESSION_STRING:
         return StringSession(SESSION_STRING)
-    return StringSession()
+    safe_rep = "".join(c if c.isalnum() or c in ("-", "_") else "_" for c in (REPLICA_ID or "default"))
+    return f"bot_session_{safe_rep}"
 
 
 bot = TelegramClient(_build_session(), API_ID, API_HASH)
