@@ -148,7 +148,7 @@ sync_channel_runtime()
 
 APIS_FILE = "shopify_apis.json"
 DEFAULT_SHOPIFY_APIS = [
-    "http://144.126.158.37:8200/shopii"
+    "https://aaff-677bbfedc906.herokuapp.com//shopii"
 ]
 
 
