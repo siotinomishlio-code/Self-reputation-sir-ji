@@ -943,6 +943,59 @@ def is_dead_site_error(msg):
     msg_lower = str(msg).lower()
     return any(x in msg_lower for x in _DEAD_INDICATORS)
 
+def _extract_price_from_payload(payload: dict) -> str:
+    if not isinstance(payload, dict):
+        return "-"
+    candidate_keys = (
+        "Price", "price", "Amount", "amount", "Total", "total",
+        "PriceAmount", "price_amount", "CheckoutPrice", "checkout_price",
+        "TotalAmount", "total_amount", "Subtotal", "subtotal", "Value", "value"
+    )
+    containers = [payload]
+    for ck in ("data", "result", "checkout", "payment", "quote", "order", "cart"):
+        sub = payload.get(ck)
+        if isinstance(sub, dict):
+            containers.append(sub)
+
+    for cont in containers:
+        for k in candidate_keys:
+            val = cont.get(k)
+            if val is None:
+                continue
+            if isinstance(val, (int, float)):
+                if float(val) > 0:
+                    return f"{float(val):.2f}" if "." in str(val) or float(val) % 1 != 0 else str(int(val))
+            elif isinstance(val, dict):
+                for sub_k in ("amount", "value", "price", "total", "formatted"):
+                    sv = val.get(sub_k)
+                    if sv is not None and str(sv).strip() not in ("", "-", "?", "none", "null", "n/a", "na"):
+                        return str(sv).strip()
+            else:
+                s = str(val).strip()
+                if s and s.lower() not in ("-", "?", "none", "null", "n/a", "na", "undefined"):
+                    m = re.search(r"(\d+(?:\.\d+)?)", s.replace(",", ""))
+                    if m:
+                        num_str = m.group(1)
+                        curr_m = re.search(r"\b([A-Za-z]{3})\b", s)
+                        if curr_m:
+                            return f"{num_str} {curr_m.group(1).upper()}"
+                        return num_str
+                    return s
+    return "-"
+
+def _format_gate_price_line(price_val, gate_label: str = "SHOPIFY PAYMENTS") -> str:
+    raw_p = str(price_val or "").strip()
+    if not raw_p or raw_p.lower() in ("-", "?", "none", "null", "n/a", "na", "undefined"):
+        return f"{gate_label} $0.00 USD"
+    m = re.search(r"(\d+(?:\.\d+)?)", raw_p.replace(",", ""))
+    if not m:
+        return gate_label
+    amt_str = m.group(1)
+    curr_m = re.search(r"\b([A-Za-z]{3})\b", raw_p)
+    curr = curr_m.group(1).upper() if curr_m else "USD"
+    return f"{gate_label} ${amt_str} {curr}"
+
+
 def parse_proxy_entry(proxy_str: str) -> dict | None:
     p = (proxy_str or "").strip()
     if not p:
@@ -1335,10 +1388,10 @@ async def check_card(card, site, proxy, session=None):
                 "card": card,
                 "retry": True,
                 "gateway": raw.get("Gateway", raw.get("Gate", raw.get("gateway", "𝘼𝙪𝙩𝙤 𝙎𝙝𝙤𝙥𝙞𝙛𝙮"))),
-                "price": raw.get("Price", raw.get("price", "-")),
+                "price": _extract_price_from_payload(raw),
                 "site": site
             }
-        price = raw.get('Price', raw.get('price', '-'))
+        price = _extract_price_from_payload(raw)
         gate = raw.get('Gateway', raw.get('Gate', raw.get('gateway', '𝘼𝙪𝙩𝙤 𝙎𝙝𝙤𝙥𝙞𝙛𝙮')))
         status_raw = raw.get('Status', raw.get('status', ''))
         status_str = str(status_raw).strip()
@@ -1615,15 +1668,10 @@ async def _format_hit_card(user_id, result, status, name, elapsed_sec=None, mask
     display_card = _mask_card_details(card_full) if mask_card else card_full
     raw_block = _format_short_raw_two_lines(result.get("message", "") or "UNKNOWN", max_len=38)
     gate_label = "SHOPIFY PAYMENTS"
-    price_val = str(result.get("price", "-") or "-").strip()
-    if price_val and price_val != "-":
-        clean_price = price_val.replace("$", "").strip()
-        if clean_price.lower().endswith("usd"):
-            amt_line = f"{gate_label} {clean_price.upper()}"
-        else:
-            amt_line = f"{gate_label} ${clean_price} USD"
-    else:
-        amt_line = gate_label
+    price_val = result.get("price", "-")
+    if not price_val or str(price_val).strip().lower() in ("-", "?", "none", "null", "n/a", "na"):
+        price_val = _extract_price_from_payload(result if isinstance(result, dict) else {})
+    amt_line = _format_gate_price_line(price_val, gate_label=gate_label)
 
     brand, bin_type, level, bank, country, flag = await get_bin_info(card_num)
     type_label = f"[ {str(bin_type or 'CARD').upper()} ]"
