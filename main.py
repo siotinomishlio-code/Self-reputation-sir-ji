@@ -1288,7 +1288,7 @@ async def check_card(card, site, proxy, session=None):
             try:
                 if session is not None:
                     async with session.get(url, timeout=timeout) as resp:
-                        if resp.status >= 500 or resp.status in (403, 429):
+                        if resp.status >= 500 or resp.status in (402, 403, 429):
                             record_api_result(api_url, False, (time.monotonic() - t0) * 1000)
                             last_exc = RuntimeError(f"API HTTP {resp.status}")
                             continue
@@ -1296,7 +1296,7 @@ async def check_card(card, site, proxy, session=None):
                 else:
                     async with aiohttp.ClientSession(timeout=timeout) as temp_session:
                         async with temp_session.get(url) as resp:
-                            if resp.status >= 500 or resp.status in (403, 429):
+                            if resp.status >= 500 or resp.status in (402, 403, 429):
                                 record_api_result(api_url, False, (time.monotonic() - t0) * 1000)
                                 last_exc = RuntimeError(f"API HTTP {resp.status}")
                                 continue
@@ -1418,7 +1418,7 @@ async def check_card(card, site, proxy, session=None):
             'failed to get session token', 'no valid payment method found',
             'unable to get payment token', 'invalid json response',
             'site not supported', 'no valid products', 'site requires login',
-            'proxy error', 'error processing card', 'rate limit', 'too many requests'
+            'proxy error', '402', 'payment required', 'error processing card', 'rate limit', 'too many requests'
         )
         if any(x in response_lower for x in hard_site_err):
             async with API_FAIL_LOCK:
@@ -5832,4 +5832,5 @@ if __name__ == "__main__":
                 time.sleep(5)
             else:
                 time.sleep(10)
+Processed and analysed in code
 Processed and analysed in code
