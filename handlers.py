@@ -1593,7 +1593,8 @@ async def admin_panel_cmd(event):
             "🛡️ <b>ADMIN PANEL</b>\n"
             "• <code>/addchannel ID [URL] [Label]</code> · <code>/rmchannel ID</code> · <code>/channels</code>\n"
             "• <code>/api</code> · <code>/addapi URL</code> · <code>/rmapi NUM_or_URL</code>\n"
-            "• <code>/stats</code> · <code>/broadcast MSG</code> · <code>/maintenance on|off</code> · <code>/Notice MSG</code>"
+            "• <code>/stats</code> · <code>/broadcast MSG</code> · <code>/maintenance on|off</code> · <code>/Notice MSG</code>\n"
+            "• <code>/gates</code> · <code>/setgate GATE active|disabled|upcoming</code>"
         ),
         parse_mode="html",
     )
