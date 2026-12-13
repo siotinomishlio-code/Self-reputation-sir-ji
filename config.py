@@ -259,7 +259,7 @@ CREDITS_FILE = "user_credits.json"
 
 STRIPE_APIS_FILE = "stripe_apis.json"
 DEFAULT_STRIPE_APIS = [
-    "https://stairdamamlahaijee-production-223595e7.up.railway.app/s"
+    "https://stairdamamlahaijee-production.up.railway.app/s"
 ]
 
 
