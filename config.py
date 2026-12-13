@@ -148,7 +148,9 @@ sync_channel_runtime()
 
 APIS_FILE = "shopify_apis.json"
 DEFAULT_SHOPIFY_APIS = [
-    "https://apikamal-94a9335b5239.herokuapp.com/shopify"
+    "https://apikamal-94a9335b5239.herokuapp.com/shopify",
+    "https://athfbsxht-ca41ee0a4e3f.herokuapp.com/shopii",
+    "http://144.126.158.37:8200/shopii"
 ]
 
 
@@ -254,6 +256,40 @@ USERS_FILE = "users.txt"
 CONFIG_FILE = "bot_config.json"
 ADMINS_FILE = "admins.json"
 CREDITS_FILE = "user_credits.json"
+
+STRIPE_APIS_FILE = "stripe_apis.json"
+DEFAULT_STRIPE_APIS = [
+    "https://stairdamamlahaijee-production-223595e7.up.railway.app/s"
+]
+
+
+def load_stripe_apis() -> list[str]:
+    if not os.path.exists(STRIPE_APIS_FILE):
+        save_stripe_apis(DEFAULT_STRIPE_APIS)
+        return list(DEFAULT_STRIPE_APIS)
+    try:
+        with open(STRIPE_APIS_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, list) and data:
+            return [str(u).strip() for u in data if str(u).strip()]
+    except Exception:
+        pass
+    return list(DEFAULT_STRIPE_APIS)
+
+
+def save_stripe_apis(apis: list[str]):
+    cleaned = list(dict.fromkeys(str(u).strip() for u in apis if str(u).strip()))
+    with open(STRIPE_APIS_FILE, "w", encoding="utf-8") as f:
+        json.dump(cleaned, f, indent=2)
+
+
+STRIPE_APIS = load_stripe_apis()
+
+
+def pick_stripe_api() -> str:
+    apis = load_stripe_apis()
+    return random.choice(apis) if apis else DEFAULT_STRIPE_APIS[0]
+
 PHOTO_URL = "https://i.pinimg.com/736x/92/ac/e4/92ace496c2488279a0f649303d6e7247.jpg"
 FAKE_HITS_ENABLED = False
 

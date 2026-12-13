@@ -65,7 +65,7 @@ DEFAULT_PRICE_FILTERS = [
 COLLECT_DATA: dict[int, dict] = {}
 _PENDING_FEEDBACKS: dict[str, dict] = {}
 _FB_EXCLUDED_CHAT_ID = None
-_UPCOMING_GATE_NAMES = {"pp", "mpp", "au", "mau", "sa", "msa"}
+_UPCOMING_GATE_NAMES = {"pp", "mpp", "au", "mau"}
 
 
 
@@ -1952,7 +1952,7 @@ async def _run_mass_custom_gate(event, gate_label: str, check_coro):
     save_user(user_id)
     if not await gate_user_access(event, require_full_check=True):
         return
-    if any(tag in gate_label.upper() for tag in ("PAYPAL", "AUTHORIZE.NET", "STRIPE AUTH")):
+    if any(tag in gate_label.upper() for tag in ("PAYPAL", "AUTHORIZE.NET")):
         await event.reply(
             premium_emoji(
                 f"🚀 <b>{gate_label} — UPCOMING</b>\n"
