@@ -711,7 +711,7 @@ async def check_stripe_auth_card(cc_full: str, proxy_str: str | None = None) -> 
     sep = "&" if "?" in api_base else "?"
     px_q = f"&proxy={quote(proxy_str.strip(), safe='')}" if proxy_str and proxy_str.strip() else ""
     target_url = f"{api_base}{sep}cc={quote((cc_full or '').strip(), safe='|:')}{px_q}"
-    timeout = aiohttp.ClientTimeout(total=35)
+    timeout = aiohttp.ClientTimeout(total=45)
     try:
         async with aiohttp.ClientSession(timeout=timeout) as session:
             async with session.get(target_url, ssl=False) as resp:
@@ -727,6 +727,8 @@ async def check_stripe_auth_card(cc_full: str, proxy_str: str | None = None) -> 
             norm_st = "Charged" if st_low == "charged" else "Approved"
         elif st_low in ("declined", "dead"):
             norm_st = "Dead"
+        elif any(k in msg_raw.lower() for k in ("connectionpool", "timed out", "timeout", "givewp connection", "502", "503", "504")):
+            norm_st = "Site Error"
         else:
             norm_st = "Site Error"
         return {
