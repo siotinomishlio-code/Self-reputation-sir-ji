@@ -711,18 +711,28 @@ async def check_stripe_auth_card(cc_full: str, proxy_str: str | None = None) -> 
     sep = "&" if "?" in api_base else "?"
     px_q = f"&proxy={quote(proxy_str.strip(), safe='')}" if proxy_str and proxy_str.strip() else ""
     target_url = f"{api_base}{sep}cc={quote((cc_full or '').strip(), safe='|:')}{px_q}"
-    timeout = aiohttp.ClientTimeout(total=45)
+    timeout = aiohttp.ClientTimeout(total=45, connect=12)
     try:
         async with aiohttp.ClientSession(timeout=timeout) as session:
             async with session.get(target_url, ssl=False) as resp:
-                data = await resp.json(content_type=None)
+                http_code = resp.status
+                raw_text = await resp.text(errors="ignore")
+        try:
+            data = json.loads(raw_text)
+        except Exception:
+            data = None
+
         if not isinstance(data, dict):
-            return {"status": "Dead", "message": "Invalid API response", "card": cc_full, "gateway": "STRIPE AUTH", "price": "1.00 USD"}
+            snippet = re.sub(r"\s+", " ", (raw_text or "")).strip()[:120]
+            detail = f"HTTP {http_code}: {snippet}" if snippet else f"HTTP {http_code} non-JSON"
+            return {"status": "Site Error", "message": detail[:180], "card": cc_full, "gateway": "STRIPE AUTH", "price": "1.00 USD"}
+
         st_raw = str(data.get("status") or "Dead").strip()
-        msg_raw = str(data.get("response") or data.get("message") or st_raw).strip()
+        msg_raw = str(data.get("response") or data.get("message") or data.get("error") or st_raw).strip()
         price_raw = str(data.get("price") or "1").strip()
         curr_raw = str(data.get("currency") or "USD").strip().upper()
         st_low = st_raw.lower()
+
         if st_low in ("charged", "live", "approved"):
             norm_st = "Charged" if st_low == "charged" else "Approved"
         elif st_low in ("declined", "dead"):
@@ -731,6 +741,10 @@ async def check_stripe_auth_card(cc_full: str, proxy_str: str | None = None) -> 
             norm_st = "Site Error"
         else:
             norm_st = "Site Error"
+
+        if not msg_raw or msg_raw.lower() in ("error", "stripe api error"):
+            msg_raw = f"API HTTP {http_code} error"
+
         return {
             "status": norm_st,
             "message": msg_raw[:180],
@@ -738,5 +752,11 @@ async def check_stripe_auth_card(cc_full: str, proxy_str: str | None = None) -> 
             "gateway": "STRIPE AUTH",
             "price": f"{price_raw} {curr_raw}",
         }
+    except asyncio.TimeoutError:
+        return {"status": "Site Error", "message": "Stripe API timeout (45s)", "card": cc_full, "gateway": "STRIPE AUTH", "price": "1.00 USD"}
+    except aiohttp.ClientError as exc:
+        err_detail = str(exc).strip() or type(exc).__name__
+        return {"status": "Site Error", "message": f"ConnErr: {err_detail[:130]}", "card": cc_full, "gateway": "STRIPE AUTH", "price": "1.00 USD"}
     except Exception as exc:
-        return {"status": "Dead", "message": str(exc)[:140] or "Stripe API error", "card": cc_full, "gateway": "STRIPE AUTH", "price": "1.00 USD"}
+        err_detail = str(exc).strip() or type(exc).__name__
+        return {"status": "Site Error", "message": f"{type(exc).__name__}: {err_detail[:120]}", "card": cc_full, "gateway": "STRIPE AUTH", "price": "1.00 USD"}
