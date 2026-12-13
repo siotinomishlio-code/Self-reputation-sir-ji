@@ -33,7 +33,6 @@ from config import (
     _sync_api_metrics, pick_shopify_api,
     load_dynamic_admins, save_dynamic_admins, _sync_admins,
     add_bot_admin, remove_bot_admin,
-    MANAGED_GATES, VALID_GATE_STATES, load_gate_states, get_gate_state, set_gate_state,
 )
 from engines import (
     active_sessions, MERGE_SESSIONS,
@@ -447,14 +446,6 @@ async def single_cc_check(event):
     if not await gate_user_access(event, require_full_check=True):
         return
 
-    g_st = get_gate_state("cc")
-    if g_st == "disabled":
-        await event.reply(premium_emoji("⛔ <b>CC Gate is currently DISABLED by Admin/Owner.</b>"), parse_mode="html")
-        return
-    if g_st == "upcoming":
-        await event.reply(premium_emoji("🚀 <b>CC Gate — UPCOMING</b>\n<i>Ye gateway abhi upcoming mein hai.</i>"), parse_mode="html")
-        return
-
     ok_lim, _ = await enforce_user_check_limits(event, user_id, card_count=1, is_bulk=False)
     if not ok_lim:
         return
@@ -548,14 +539,6 @@ async def shopify_bulk_check(event):
     save_user(user_id)
 
     if not await gate_user_access(event, require_full_check=True):
-        return
-
-    g_st = get_gate_state("chk")
-    if g_st == "disabled":
-        await event.reply(premium_emoji("⛔ <b>CHK Mass Gate is currently DISABLED by Admin/Owner.</b>"), parse_mode="html")
-        return
-    if g_st == "upcoming":
-        await event.reply(premium_emoji("🚀 <b>CHK Mass Gate — UPCOMING</b>\n<i>Ye gateway abhi upcoming mein hai.</i>"), parse_mode="html")
         return
 
     if not event.reply_to_msg_id:
@@ -1601,69 +1584,6 @@ async def owner_panel_handler(event):
     await event.reply(premium_emoji(msg), parse_mode="html")
 
 
-
-def _build_gates_panel():
-    states = load_gate_states()
-    lines = ["🎛️ <b>GATEWAY MANAGER</b>\n━━━━━━━━━━━━━━━━━━━━"]
-    buttons = []
-    icon_map = {"active": "✅ ACTIVE", "disabled": "⛔ DISABLED", "upcoming": "🚀 UPCOMING"}
-    for gk, (label, _) in MANAGED_GATES.items():
-        st = states.get(gk, "active")
-        lines.append(f"• <code>/{gk}</code> ({label}) → <b>{icon_map.get(st, st.upper())}</b>")
-        buttons.append([
-            Button.inline(f"✅ {gk}", f"gstate_{gk}_active".encode()),
-            Button.inline(f"⛔ {gk}", f"gstate_{gk}_disabled".encode()),
-            Button.inline(f"🚀 {gk}", f"gstate_{gk}_upcoming".encode()),
-        ])
-    return "\n".join(lines), buttons
-
-
-@bot.on(events.NewMessage(pattern=r"^/gates(?:@\w+)?$"))
-async def gates_panel_cmd(event):
-    if not _is_any_admin(event.sender_id):
-        await event.reply(premium_emoji("❌ <b>Admin / Owner only.</b>"), parse_mode="html")
-        return
-    txt, btns = _build_gates_panel()
-    await event.reply(premium_emoji(txt), buttons=btns, parse_mode="html")
-
-
-@bot.on(events.NewMessage(pattern=r"^/setgate\s+(\w+)\s+(active|enable|disabled|disable|upcoming)$"))
-async def set_gate_state_cmd(event):
-    if not _is_any_admin(event.sender_id):
-        await event.reply(premium_emoji("❌ <b>Admin / Owner only.</b>"), parse_mode="html")
-        return
-    m = event.pattern_match
-    gk = m.group(1).strip().lower()
-    st_in = m.group(2).strip().lower()
-    ok, res_st = set_gate_state(gk, st_in)
-    if not ok:
-        await event.reply(premium_emoji(f"❌ <code>{res_st}</code>"), parse_mode="html")
-        return
-    await event.reply(
-        premium_emoji(f"✅ Gate <code>/{gk}</code> set to <b>{res_st.upper()}</b>!"),
-        parse_mode="html"
-    )
-
-
-@bot.on(events.CallbackQuery(pattern=rb"^gstate_([a-z0-9]+)_(active|disabled|upcoming)$"))
-async def gstate_callback_handler(event):
-    if not _is_any_admin(event.sender_id):
-        await event.answer("❌ Admin / Owner only!", alert=True)
-        return
-    m = event.pattern_match
-    gk = m.group(1).decode("utf-8")
-    st_val = m.group(2).decode("utf-8")
-    ok, res_st = set_gate_state(gk, st_val)
-    if not ok:
-        await event.answer(f"❌ {res_st}", alert=True)
-        return
-    await event.answer(f"✅ /{gk} -> {res_st.upper()}", alert=False)
-    txt, btns = _build_gates_panel()
-    try:
-        await event.edit(premium_emoji(txt), buttons=btns, parse_mode="html")
-    except Exception:
-        pass
-
 @bot.on(events.NewMessage(pattern=r"^/admin(?:@\w+)?$"))
 async def admin_panel_cmd(event):
     if not _is_any_admin(event.sender_id):
@@ -1986,18 +1906,7 @@ async def _run_single_custom_gate(event, gate_name: str, check_coro):
     save_user(user_id)
     if not await gate_user_access(event, require_full_check=True):
         return
-    g_st = get_gate_state(gate_name.lower())
-    if g_st == "disabled":
-        await event.reply(
-            premium_emoji(
-                f"⛔ <b>{gate_name.upper()} — DISABLED</b>\n"
-                f"━━━━━━━━━━━━━━━━━━━━\n"
-                f"<i>Ye gateway abhi <b>DISABLED</b> hai.</i>"
-            ),
-            parse_mode="html"
-        )
-        return
-    if g_st == "upcoming" or gate_name.lower() in _UPCOMING_GATE_NAMES:
+    if gate_name.lower() in _UPCOMING_GATE_NAMES:
         await event.reply(
             premium_emoji(
                 f"🚀 <b>{gate_name.upper()} — UPCOMING</b>\n"
@@ -2043,19 +1952,7 @@ async def _run_mass_custom_gate(event, gate_label: str, check_coro):
     save_user(user_id)
     if not await gate_user_access(event, require_full_check=True):
         return
-    cmd_prefix = (event.message.text or "").split()[0].lstrip("/").split("@")[0].lower()
-    m_st = get_gate_state(cmd_prefix)
-    if m_st == "disabled":
-        await event.reply(
-            premium_emoji(
-                f"⛔ <b>{gate_label} MASS — DISABLED</b>\n"
-                f"━━━━━━━━━━━━━━━━━━━━\n"
-                f"<i>Ye mass gateway abhi <b>DISABLED</b> hai.</i>"
-            ),
-            parse_mode="html"
-        )
-        return
-    if m_st == "upcoming" or any(tag in gate_label.upper() for tag in ("PAYPAL", "AUTHORIZE.NET")):
+    if any(tag in gate_label.upper() for tag in ("PAYPAL", "AUTHORIZE.NET")):
         await event.reply(
             premium_emoji(
                 f"🚀 <b>{gate_label} — UPCOMING</b>\n"
@@ -2222,12 +2119,6 @@ async def stripe_hitter_cmd(event):
     save_user(user_id)
     if not await gate_user_access(event, require_full_check=True):
         return
-    if get_gate_state("st") == "disabled":
-        await event.reply(premium_emoji("⛔ <b>/st Stripe Hitter abhi DISABLED hai.</b>"), parse_mode="html")
-        return
-    if get_gate_state("st") == "upcoming":
-        await event.reply(premium_emoji("🚀 <b>/st Stripe Hitter — UPCOMING</b>"), parse_mode="html")
-        return
     if not (is_admin(user_id) or is_premium(user_id)):
         await event.reply(premium_emoji("❌ <b>/st Stripe Hitter sirf Premium / Admin / Owner ke liye hai.</b>"), parse_mode="html")
         return
@@ -2284,12 +2175,6 @@ async def whop_hitter_cmd(event):
     user_id = event.sender_id
     save_user(user_id)
     if not await gate_user_access(event, require_full_check=True):
-        return
-    if get_gate_state("hit") == "disabled":
-        await event.reply(premium_emoji("⛔ <b>/hit Whop Hitter abhi DISABLED hai.</b>"), parse_mode="html")
-        return
-    if get_gate_state("hit") == "upcoming":
-        await event.reply(premium_emoji("🚀 <b>/hit Whop Hitter — UPCOMING</b>"), parse_mode="html")
         return
     if not (is_admin(user_id) or is_premium(user_id)):
         await event.reply(premium_emoji("❌ <b>/hit Whop Hitter sirf Premium / Admin / Owner ke liye hai.</b>"), parse_mode="html")
@@ -2411,4 +2296,50 @@ async def checker_cb(event):
     await event.edit(
         premium_emoji(
             "<b>⚡ GATEWAYS</b>\n"
-            "• <code>/
+            "• <code>/cc</code> / <code>/chk</code> — Auto Shopify\n"
+            "• <code>/rzp</code> / <code>/mrzp</code> — Razorpay\n"
+            "• <code>/pp</code> / <code>/mpp</code> — PayPal $1.00\n"
+            "• <code>/au</code> / <code>/mau</code> — Authorize.Net $1.00\n"
+            "• <code>/sa</code> / <code>/msa</code> — Stripe Auth\n"
+            "• <code>/st</code> / <code>/hit</code> — Stripe & Whop Hitters"
+        ),
+        buttons=[[Button.inline("🔙 𝘽𝘼𝘾𝙆", b"back_to_start")]],
+        parse_mode="html"
+    )
+
+
+@bot.on(events.CallbackQuery(data=b"tools_menu"))
+async def tools_cb(event):
+    await event.edit(
+        premium_emoji(
+            "<b>🛠️ TOOLS & CREDITS</b>\n"
+            "• <code>/claim</code> — Claim 1,500 credits every 8 hours\n"
+            "• <code>/credits</code> — View balance & tier limits\n"
+            "• <code>/gen BIN COUNT</code> — Generate CCs\n"
+            "• <code>/addsites</code> / <code>/mysites</code> / <code>/site</code>"
+        ),
+        buttons=[[Button.inline("🔙 𝘽𝘼𝘾𝙆", b"back_to_start")]],
+        parse_mode="html"
+    )
+
+
+@bot.on(events.CallbackQuery(data=b"buy"))
+async def buy_cb(event):
+    await event.edit(
+        premium_emoji(f"<b>💎 PREMIUM PLANS</b>\n7 Days: <code>$2</code> | 30 Days: <code>$5</code>\nOwner: <a href=\"tg://user?id={OWNER_ID}\">{OWNER_NAME}</a>"),
+        buttons=[[Button.inline("🔙 𝘽𝘼𝘾𝙆", b"back_to_start")]],
+        parse_mode="html"
+    )
+
+
+@bot.on(events.CallbackQuery(data=b"support_menu"))
+async def support_cb(event):
+    await event.edit(
+        premium_emoji(f"<b>🆘 SUPPORT</b>\nOwner: <a href=\"tg://user?id={OWNER_ID}\">{OWNER_NAME}</a>"),
+        buttons=[[Button.inline("🔙 𝘽𝘼𝘾𝙆", b"back_to_start")]],
+        parse_mode="html"
+    )
+
+
+async def start_fake_hits():
+    return
