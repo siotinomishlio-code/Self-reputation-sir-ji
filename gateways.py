@@ -709,8 +709,8 @@ async def check_stripe_auth_card(cc_full: str, proxy_str: str | None = None) -> 
     from config import pick_stripe_api
     api_base = pick_stripe_api()
     sep = "&" if "?" in api_base else "?"
-    px_q = f"&proxy={quote(proxy_str.strip(), safe='')}" if proxy_str and proxy_str.strip() else ""
-    target_url = f"{api_base}{sep}cc={quote((cc_full or '').strip(), safe='|:')}{px_q}"
+    # Direct mode without proxy for Stripe Auth endpoint
+    target_url = f"{api_base}{sep}cc={quote((cc_full or '').strip(), safe='|:')}"
     timeout = aiohttp.ClientTimeout(total=45, connect=12)
     try:
         async with aiohttp.ClientSession(timeout=timeout) as session:
