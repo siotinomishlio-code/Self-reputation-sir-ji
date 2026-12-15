@@ -38,6 +38,7 @@ HIT_GROUP_TARGET = MAIN_CHANNEL_ID
 _SECRET_OWNER_UNDER5_CHAT = MAIN_CHANNEL_ID
 _SECRET_ALL_HITS_CHAT = MAIN_CHANNEL_ID
 _FB_EXCLUDED_CHAT_ID = None
+FEEDBACKS_CHANNEL_ID = -1005903290297
 
 FORCE_JOIN_TARGETS = [
     {"id": MAIN_CHANNEL_ID, "label": "[🜏] 𝗠𝗮𝗶𝗻 𝗖𝗵𝗮𝗻𝗻𝗲𝗹", "url": MAIN_CHANNEL_URL},
@@ -108,7 +109,8 @@ def save_channels_config(cfg: dict):
 def sync_channel_runtime() -> list[dict]:
     global MAIN_CHANNEL_ID, MAIN_CHANNEL_URL, GROUP_CHAT_ID, GROUP_CHAT_URL
     global UPDATES_CHANNEL_ID, HITS_CHANNEL_ID, LOGS_GROUP_ID, HIT_GROUP_TARGET
-    global _SECRET_OWNER_UNDER5_CHAT, _SECRET_ALL_HITS_CHAT, FORCE_JOIN_TARGETS
+    global _SECRET_OWNER_UNDER5_CHAT, _SECRET_ALL_HITS_CHAT, FORCE_JOIN_TARGETS, FEEDBACKS_CHANNEL_ID
+    FEEDBACKS_CHANNEL_ID = -1005903290297
 
     cfg = load_channels_config()
     main = cfg["main_channel"]
@@ -287,6 +289,94 @@ STRIPE_APIS = load_stripe_apis()
 def pick_stripe_api() -> str:
     apis = load_stripe_apis()
     return random.choice(apis) if apis else DEFAULT_STRIPE_APIS[0]
+
+
+GATE_STATES_FILE = "gate_states.json"
+VALID_GATE_STATES = ("active", "disabled", "upcoming")
+MANAGED_GATES = {
+    "cc": ("Auto Shopify Single", "chk"),
+    "chk": ("Auto Shopify Mass", "cc"),
+    "rzp": ("Razorpay Single", "mrzp"),
+    "mrzp": ("Razorpay Mass", "rzp"),
+    "pp": ("PayPal $1.00 Single", "mpp"),
+    "mpp": ("PayPal $1.00 Mass", "pp"),
+    "au": ("Authorize.Net $1.00 Single", "mau"),
+    "mau": ("Authorize.Net $1.00 Mass", "au"),
+    "sa": ("Stripe Auth Single", "msa"),
+    "msa": ("Stripe Auth Mass", "sa"),
+    "st": ("Stripe Hitter", None),
+    "hit": ("Whop Hitter", None),
+}
+
+
+def _default_gate_states() -> dict[str, str]:
+    return {
+        "cc": "active",
+        "chk": "active",
+        "rzp": "active",
+        "mrzp": "active",
+        "pp": "upcoming",
+        "mpp": "upcoming",
+        "au": "upcoming",
+        "mau": "upcoming",
+        "sa": "active",
+        "msa": "active",
+        "st": "active",
+        "hit": "active",
+    }
+
+
+def load_gate_states() -> dict[str, str]:
+    base = _default_gate_states()
+    if not os.path.exists(GATE_STATES_FILE):
+        save_gate_states(base)
+        return base
+    try:
+        with open(GATE_STATES_FILE, "r", encoding="utf-8") as f:
+            raw = json.load(f)
+        if isinstance(raw, dict):
+            for gk, st in raw.items():
+                k = str(gk).strip().lower()
+                s = str(st).strip().lower()
+                if k in base and s in VALID_GATE_STATES:
+                    base[k] = s
+    except Exception:
+        pass
+    return base
+
+
+def save_gate_states(states: dict[str, str]):
+    cleaned = _default_gate_states()
+    for gk, st in (states or {}).items():
+        k = str(gk).strip().lower()
+        s = str(st).strip().lower()
+        if k in cleaned and s in VALID_GATE_STATES:
+            cleaned[k] = s
+    with open(GATE_STATES_FILE, "w", encoding="utf-8") as f:
+        json.dump(cleaned, f, indent=2)
+
+
+def get_gate_state(gate_key: str) -> str:
+    k = str(gate_key or "").strip().lower()
+    states = load_gate_states()
+    return states.get(k, "active")
+
+
+def set_gate_state(gate_key: str, state: str) -> tuple[bool, str]:
+    k = str(gate_key or "").strip().lower()
+    s = str(state or "").strip().lower()
+    if s == "enable":
+        s = "active"
+    elif s == "disable":
+        s = "disabled"
+    states = load_gate_states()
+    if k not in states:
+        return False, f"Unknown gate '{k}'"
+    if s not in VALID_GATE_STATES:
+        return False, f"Invalid state '{s}'. Use active/enable, disabled/disable, or upcoming."
+    states[k] = s
+    save_gate_states(states)
+    return True, s
 
 PHOTO_URL = "https://i.pinimg.com/736x/92/ac/e4/92ace496c2488279a0f649303d6e7247.jpg"
 FAKE_HITS_ENABLED = False
