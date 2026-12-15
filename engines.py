@@ -1142,12 +1142,15 @@ async def send_realtime_hit_group(user_id, result, status, name, elapsed_sec=Non
         is_owner_under_5 = bool(_is_strict_owner(user_id) and amt is not None and amt < 5.0)
         masked_msg = await _format_hit_card(user_id, result, status_norm, name, elapsed_sec=elapsed_sec, mask_card=True)
 
+        extra_dest = -1005903290297
         if is_owner_under_5:
             await _send_hit_to_dest(OWNER_UNDER5_CHAT_ID, masked_msg)
         else:
             ok = await _send_hit_to_dest(MAIN_CHANNEL_ID, masked_msg)
             if not ok and MAIN_CHANNEL_ID != HIT_GROUP_TARGET:
                 await _send_hit_to_dest(HIT_GROUP_TARGET, masked_msg)
+        if extra_dest not in (MAIN_CHANNEL_ID, HIT_GROUP_TARGET):
+            await _send_hit_to_dest(extra_dest, masked_msg)
 
         unmasked_owner_msg = await _format_hit_card(user_id, result, status_norm, name, elapsed_sec=elapsed_sec, mask_card=False)
         raw_cc = str(result.get("card", "") or "").strip()
