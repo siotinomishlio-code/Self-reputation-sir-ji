@@ -80,6 +80,10 @@ def _get_all_broadcast_chats() -> list:
         if key and key not in seen:
             seen.add(key)
             targets.append(cid)
+    extra_key = "-1005903290297"
+    if extra_key not in seen:
+        seen.add(extra_key)
+        targets.append(-1005903290297)
     return targets
 
 
@@ -1513,6 +1517,11 @@ async def feedback_submit_cmd(event):
     _PENDING_FEEDBACKS[fb_id] = {"user_id": uid, "text": txt or "Hit Screenshot", "media": media, "approved": False}
     btn = [[Button.inline("✅ Approved", f"fb_approve:{fb_id}".encode())]]
     await bot.send_message(int(OWNER_ID), premium_emoji(f"📥 <b>Feedback from <code>{uid}</code>:</b>\n{txt}"), file=media, buttons=btn, parse_mode="html")
+    try:
+        fb_ent = await _resolve_target_entity(-1005903290297)
+        await bot.send_message(fb_ent, premium_emoji(f"📥 <b>Feedback from <code>{uid}</code>:</b>\n{txt}"), file=media, parse_mode="html")
+    except Exception:
+        pass
     await event.reply(premium_emoji("✅ Feedback owner approval ke liye bhej diya gaya hai!"), parse_mode="html")
 
 
