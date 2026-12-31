@@ -31,7 +31,7 @@ _curl_requests = None
 # ============================================================
 API_ID = int(os.getenv("TG_API_ID", "21124241"))
 API_HASH = os.getenv("TG_API_HASH", "b7ddce3d3683f54be788fddae73fa468")
-BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "9018647565:AAEYQskrJW3jByKDOEG0EyMA0F-9CBZPjXI")
+BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "9018647565:AAH3_SPyhpzFTI9a7SNryNWULjwJ0cHb-Bs")
 SESSION_STRING = os.getenv("TG_SESSION_STRING", "").strip()
 REPLICA_ID = os.getenv("RAILWAY_REPLICA_ID", os.getenv("HOSTNAME", "default")).strip()
 
